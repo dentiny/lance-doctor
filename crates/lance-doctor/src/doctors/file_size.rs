@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::DataFileKey;
 use crate::error::{DoctorError, Result};
 
-/// Default tiny-file threshold (`64 MiB`).
-pub const DEFAULT_TINY_FILE_THRESHOLD_BYTES: u64 = 64 * 1024 * 1024;
+/// Default tiny-file threshold (`512 MiB`).
+pub const DEFAULT_TINY_FILE_THRESHOLD_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Default concurrency limit for `HEAD` fallback requests when cached file sizes are absent.
 pub const DEFAULT_HEAD_CONCURRENCY: usize = 32;
