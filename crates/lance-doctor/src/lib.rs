@@ -5,6 +5,7 @@
 //! via local paths, native object stores, or an OpenDAL `Operator` — is left to
 //! the caller.
 
+pub mod doctors;
 pub mod error;
 pub mod model;
 
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 use lance::Dataset;
 use lance_table::format::{DataFile, Manifest};
 
+pub use crate::doctors::file_size::{FileSizeDoctor, FileSizeReport};
 pub use crate::error::{DoctorError, Result};
 pub use crate::model::{DoctorReport, SnapshotSummary};
 

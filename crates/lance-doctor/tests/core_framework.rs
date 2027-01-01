@@ -1,48 +1,16 @@
 //! Offline integration tests for the core `lance-doctor` report builder.
 
-use std::sync::Arc;
+mod common;
 
-use arrow_array::{Int32Array, RecordBatch, RecordBatchIterator, StringArray};
-use arrow_schema::{DataType, Field, Schema};
-use lance::Dataset;
-use lance::dataset::{WriteMode, WriteParams};
-use tempfile::TempDir;
-
+use lance::dataset::WriteMode;
 use lance_doctor::{DoctorConfig, run_doctor};
 
-fn sample_batch(start_id: i32, count: i32) -> RecordBatch {
-    let schema = Arc::new(Schema::new(vec![
-        Field::new("id", DataType::Int32, false),
-        Field::new("text", DataType::Utf8, false),
-    ]));
-    let ids = Int32Array::from_iter_values(start_id..(start_id + count));
-    let texts =
-        StringArray::from_iter_values((start_id..(start_id + count)).map(|i| format!("row-{i}")));
-    RecordBatch::try_new(schema, vec![Arc::new(ids), Arc::new(texts)]).unwrap()
-}
-
-async fn write_batch(uri: &str, batch: RecordBatch, mode: WriteMode) -> Dataset {
-    let schema = batch.schema();
-    let reader = RecordBatchIterator::new(vec![Ok(batch)].into_iter(), schema);
-    Dataset::write(
-        reader,
-        uri,
-        Some(WriteParams {
-            mode,
-            ..Default::default()
-        }),
-    )
-    .await
-    .unwrap()
-}
+use common::{TestDataset, sample_batch};
 
 #[tokio::test]
 async fn summarizes_opened_dataset_snapshot() {
-    let dir = TempDir::new().unwrap();
-    let uri = dir.path().join("sample.lance");
-    let uri_str = uri.to_str().unwrap();
-
-    let dataset = write_batch(uri_str, sample_batch(0, 12), WriteMode::Create).await;
+    let fixture = TestDataset::new("sample.lance");
+    let dataset = fixture.write(sample_batch(0, 12), WriteMode::Create).await;
 
     let report = run_doctor(&dataset, &DoctorConfig::default());
     assert_eq!(report.dataset_uri, dataset.uri());
@@ -57,12 +25,9 @@ async fn summarizes_opened_dataset_snapshot() {
 
 #[tokio::test]
 async fn summarizes_checked_out_historical_version() {
-    let dir = TempDir::new().unwrap();
-    let uri = dir.path().join("versioned.lance");
-    let uri_str = uri.to_str().unwrap();
-
-    write_batch(uri_str, sample_batch(0, 5), WriteMode::Create).await;
-    let latest_ds = write_batch(uri_str, sample_batch(5, 7), WriteMode::Append).await;
+    let fixture = TestDataset::new("versioned.lance");
+    fixture.write(sample_batch(0, 5), WriteMode::Create).await;
+    let latest_ds = fixture.write(sample_batch(5, 7), WriteMode::Append).await;
 
     let latest = run_doctor(&latest_ds, &DoctorConfig::default());
     assert_eq!(latest.version, 2);
