@@ -53,7 +53,8 @@ impl FileSizeDoctor {
         }
 
         let mut seen_files: HashSet<DataFileKey<'_>> = HashSet::new();
-        let mut sizes: Vec<u64> = Vec::new();
+        let mut total_file_count: usize = 0;
+        let mut tiny_file_count: usize = 0;
         let mut missing_size_files: Vec<DataFile> = Vec::new();
 
         for fragment in dataset.manifest().fragments.iter() {
@@ -61,8 +62,11 @@ impl FileSizeDoctor {
                 if !seen_files.insert(DataFileKey::from_data_file(data_file)) {
                     continue;
                 }
+                total_file_count += 1;
                 if let Some(cached) = data_file.file_size_bytes.get() {
-                    sizes.push(cached.get());
+                    if cached.get() < self.tiny_file_threshold_bytes {
+                        tiny_file_count += 1;
+                    }
                 } else {
                     missing_size_files.push(data_file.clone());
                 }
@@ -70,7 +74,7 @@ impl FileSizeDoctor {
         }
 
         if !missing_size_files.is_empty() {
-            let fetched: Vec<Result<u64>> = stream::iter(missing_size_files)
+            let mut sizes = stream::iter(missing_size_files)
                 .map(|data_file| async move {
                     let (store, path) = dataset
                         .resolve_data_file_location(&data_file)
@@ -88,20 +92,14 @@ impl FileSizeDoctor {
                         ))
                     })
                 })
-                .buffer_unordered(self.head_concurrency)
-                .collect()
-                .await;
+                .buffer_unordered(self.head_concurrency);
 
-            for size in fetched {
-                sizes.push(size?);
+            while let Some(size) = sizes.next().await {
+                if size? < self.tiny_file_threshold_bytes {
+                    tiny_file_count += 1;
+                }
             }
         }
-
-        let total_file_count = sizes.len();
-        let tiny_file_count = sizes
-            .iter()
-            .filter(|&&size| size < self.tiny_file_threshold_bytes)
-            .count();
 
         Ok(FileSizeReport {
             total_file_count,
