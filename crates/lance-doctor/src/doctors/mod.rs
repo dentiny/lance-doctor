@@ -3,3 +3,4 @@
 pub mod base_path;
 pub mod compression;
 pub mod file_size;
+pub mod storage_version;
