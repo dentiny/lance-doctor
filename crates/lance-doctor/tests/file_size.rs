@@ -3,7 +3,7 @@
 mod common;
 
 use lance::dataset::WriteMode;
-use lance_doctor::{DoctorError, FileSizeDoctor, FileSizeReport};
+use lance_doctor::{FileSizeDoctor, FileSizeReport};
 
 use common::{TestDataset, sample_batch_with_payload};
 
@@ -56,22 +56,4 @@ async fn counts_total_and_tiny_files_against_threshold() {
         .unwrap();
     assert_eq!(report_all.total_file_count, 3);
     assert_eq!(report_all.tiny_file_count, 3);
-}
-
-#[tokio::test]
-async fn rejects_zero_head_concurrency() {
-    let fixture = TestDataset::new("bad_cfg.lance");
-    let dataset = fixture
-        .write(sample_batch_with_payload(0, 4, 8), WriteMode::Create)
-        .await;
-
-    let doctor = FileSizeDoctor {
-        head_concurrency: 0,
-        ..FileSizeDoctor::default()
-    };
-
-    assert!(matches!(
-        doctor.check(&dataset).await,
-        Err(DoctorError::InvalidArgument(_))
-    ));
 }

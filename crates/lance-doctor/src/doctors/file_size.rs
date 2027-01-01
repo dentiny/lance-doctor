@@ -46,12 +46,6 @@ impl FileSizeDoctor {
     /// Reads cached `file_size_bytes` from the manifest (zero extra object-store I/O) and
     /// falls back to bounded concurrent `HEAD` requests only when a file size is missing.
     pub async fn check(&self, dataset: &Dataset) -> Result<FileSizeReport> {
-        if self.head_concurrency == 0 {
-            return Err(DoctorError::InvalidArgument(
-                "`head_concurrency` must be at least 1".to_string(),
-            ));
-        }
-
         let mut seen_files: HashSet<DataFileKey<'_>> = HashSet::new();
         let mut total_file_count: usize = 0;
         let mut tiny_file_count: usize = 0;
@@ -92,7 +86,7 @@ impl FileSizeDoctor {
                         ))
                     })
                 })
-                .buffer_unordered(self.head_concurrency);
+                .buffer_unordered(self.head_concurrency.max(1));
 
             while let Some(size) = sizes.next().await {
                 if size? < self.tiny_file_threshold_bytes {
