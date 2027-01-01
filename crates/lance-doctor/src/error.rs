@@ -19,4 +19,8 @@ pub enum DoctorError {
     /// Failed to query metadata from the underlying object store while inspecting the dataset.
     #[error("storage error: {0}")]
     Storage(String),
+
+    /// Failed while probing dataset files for diagnostic estimation.
+    #[error("probe error: {0}")]
+    Probe(String),
 }

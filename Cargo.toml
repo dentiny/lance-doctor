@@ -24,6 +24,7 @@ arrow-array = "59.2.0"
 arrow-schema = "59.2.0"
 futures = { version = "0.3", default-features = false, features = ["std"] }
 lance = { version = "15.0.0", default-features = false, features = ["aws"] }
+lance-compression-estimation = "0.1.0"
 lance-core = { version = "15.0.0", default-features = false }
 lance-file = { version = "15.0.0", default-features = false }
 lance-io = { version = "15.0.0", default-features = false, features = ["aws"] }
