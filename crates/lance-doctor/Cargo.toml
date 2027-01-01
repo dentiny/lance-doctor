@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 futures.workspace = true
 lance.workspace = true
+lance-compression-estimation.workspace = true
 lance-core.workspace = true
 lance-file.workspace = true
 lance-io.workspace = true
