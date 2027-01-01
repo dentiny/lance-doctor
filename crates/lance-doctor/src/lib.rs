@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use lance::Dataset;
-use lance_table::format::Manifest;
+use lance_table::format::{DataFile, Manifest};
 
 pub use crate::error::{DoctorError, Result};
 pub use crate::model::{
@@ -84,9 +84,26 @@ pub fn run_doctor_on_dataset(
     }
 }
 
+/// Deduplication key identifying a referenced Lance data file within a dataset snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct DataFileKey<'a> {
+    pub(crate) base_id: Option<u32>,
+    pub(crate) path: &'a str,
+}
+
+impl<'a> DataFileKey<'a> {
+    #[must_use]
+    pub(crate) fn from_data_file(file: &'a DataFile) -> Self {
+        Self {
+            base_id: file.base_id,
+            path: file.path.as_str(),
+        }
+    }
+}
+
 fn summarize_snapshot(manifest: &Manifest) -> SnapshotSummary {
     let mut rows: u64 = 0;
-    let mut seen_files: HashSet<(Option<u32>, &str)> = HashSet::new();
+    let mut seen_files: HashSet<DataFileKey<'_>> = HashSet::new();
     let mut total_data_bytes: u64 = 0;
 
     for fragment in manifest.fragments.iter() {
@@ -94,7 +111,7 @@ fn summarize_snapshot(manifest: &Manifest) -> SnapshotSummary {
             rows = rows.saturating_add(u64::try_from(frag_rows).unwrap_or(u64::MAX));
         }
         for data_file in fragment.referenced_lance_files() {
-            if seen_files.insert((data_file.base_id, data_file.path.as_str()))
+            if seen_files.insert(DataFileKey::from_data_file(data_file))
                 && let Some(size) = data_file.file_size_bytes.get()
             {
                 total_data_bytes = total_data_bytes.saturating_add(size.get());
