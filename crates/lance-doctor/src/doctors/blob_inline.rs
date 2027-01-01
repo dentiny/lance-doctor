@@ -1,17 +1,17 @@
 //! Blob inline threshold doctor checking that small Blob V2 payloads are inlined
 //! according to Lance 2.3 defaults (`64 KiB`).
 
-use std::collections::HashSet;
-
-use arrow_array::{Array, RecordBatch, StructArray, UInt8Array, UInt64Array};
-use arrow_schema::DataType;
+use arrow_array::Array;
 use futures::{StreamExt, TryStreamExt, stream};
 use lance::Dataset;
-use lance_core::datatypes::{BlobKind, Field};
+use lance_core::datatypes::BlobKind;
 use lance_table::format::Fragment;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{DoctorError, Result};
+use crate::blob::{
+    BlobV2Column, collect_blob_v2_columns, resolve_descriptor_arrays, top_level_projection,
+};
+use crate::error::Result;
 
 /// Lance 2.3 default Blob V2 inline threshold (`64 KiB`).
 pub const DEFAULT_BLOB_INLINE_THRESHOLD_BYTES: u64 = 64 * 1024;
@@ -21,8 +21,6 @@ pub const DEFAULT_SAMPLE_ROWS_PER_FRAGMENT: usize = 256;
 
 /// Default concurrency limit for per-fragment descriptor scans.
 pub const DEFAULT_CONCURRENCY: usize = 256;
-
-const BLOB_INLINE_SIZE_THRESHOLD_META_KEY: &str = "lance-encoding:blob-inline-size-threshold";
 
 /// Doctor that samples Blob V2 descriptors per fragment and detects small blobs
 /// (`size <= inline_threshold_bytes`) that were stored out-of-line instead of inline.
@@ -58,7 +56,7 @@ impl BlobInlineDoctor {
     /// Scans only lightweight Blob V2 descriptor structs (`kind`, `size`, ...) without
     /// downloading external blob payloads.
     pub async fn check(&self, dataset: &Dataset) -> Result<BlobInlineReport> {
-        let targets = collect_blob_v2_targets(&dataset.schema().fields);
+        let targets = collect_blob_v2_columns(&dataset.schema().fields);
         if targets.is_empty() {
             return Ok(BlobInlineReport {
                 inline_threshold_bytes: self.inline_threshold_bytes,
@@ -70,7 +68,7 @@ impl BlobInlineDoctor {
         let mut totals = vec![ColumnCounts::default(); targets.len()];
 
         if self.sample_rows_per_fragment > 0 {
-            let projection = unique_top_level_columns(&targets);
+            let projection = top_level_projection(&targets);
             let limit = i64::try_from(self.sample_rows_per_fragment).unwrap_or(i64::MAX);
             let fragments: Vec<Fragment> = dataset.manifest().fragments.iter().cloned().collect();
             let targets_ref = &targets;
@@ -108,8 +106,8 @@ impl BlobInlineDoctor {
             .into_iter()
             .zip(totals)
             .map(|(target, counts)| BlobInlineColumnReport {
-                column: target.column_path,
-                configured_threshold_bytes: target.configured_threshold_bytes,
+                column: target.path,
+                configured_threshold_bytes: target.configured_inline_threshold_bytes,
                 sampled_blob_count: counts.sampled_blob_count,
                 undersized_out_of_line_count: counts.undersized_out_of_line_count,
             })
@@ -148,66 +146,17 @@ pub struct BlobInlineColumnReport {
     pub undersized_out_of_line_count: u64,
 }
 
-#[derive(Debug, Clone)]
-struct BlobV2Target {
-    column_path: String,
-    segments: Vec<String>,
-    configured_threshold_bytes: Option<u64>,
-}
-
 #[derive(Debug, Default, Clone, Copy)]
 struct ColumnCounts {
     sampled_blob_count: u64,
     undersized_out_of_line_count: u64,
 }
 
-fn collect_blob_v2_targets(fields: &[Field]) -> Vec<BlobV2Target> {
-    fn visit(field: &Field, prefix: &mut Vec<String>, out: &mut Vec<BlobV2Target>) {
-        prefix.push(field.name.clone());
-        if field.is_blob_v2() {
-            let configured_threshold_bytes = field
-                .metadata
-                .get(BLOB_INLINE_SIZE_THRESHOLD_META_KEY)
-                .and_then(|v| v.parse::<u64>().ok());
-            out.push(BlobV2Target {
-                column_path: prefix.join("."),
-                segments: prefix.clone(),
-                configured_threshold_bytes,
-            });
-        } else if matches!(field.data_type(), DataType::Struct(_)) {
-            for child in &field.children {
-                visit(child, prefix, out);
-            }
-        }
-        prefix.pop();
-    }
-
-    let mut out = Vec::new();
-    let mut prefix = Vec::new();
-    for field in fields {
-        visit(field, &mut prefix, &mut out);
-    }
-    out
-}
-
-fn unique_top_level_columns(targets: &[BlobV2Target]) -> Vec<String> {
-    let mut seen = HashSet::new();
-    let mut cols = Vec::new();
-    for target in targets {
-        if let Some(top) = target.segments.first()
-            && seen.insert(top.as_str())
-        {
-            cols.push(top.clone());
-        }
-    }
-    cols
-}
-
 async fn scan_fragment_descriptors(
     dataset: &Dataset,
     fragment: Fragment,
     projection: &[String],
-    targets: &[BlobV2Target],
+    targets: &[BlobV2Column],
     limit: i64,
     inline_threshold_bytes: u64,
 ) -> Result<Vec<ColumnCounts>> {
@@ -218,85 +167,28 @@ async fn scan_fragment_descriptors(
 
     let mut stream = scanner.try_into_stream().await?;
     let mut counts = vec![ColumnCounts::default(); targets.len()];
+    let inline_kind = BlobKind::Inline as u8;
 
     while let Some(batch) = stream.try_next().await? {
         for (target, acc) in targets.iter().zip(counts.iter_mut()) {
-            let desc = resolve_descriptor_struct(&batch, &target.segments)?;
-            accumulate_descriptor_counts(desc, inline_threshold_bytes, acc)?;
+            let desc = resolve_descriptor_arrays(&batch, target)?;
+            for row in 0..desc.descriptor.len() {
+                if desc.descriptor.is_null(row)
+                    || desc.kinds.is_null(row)
+                    || desc.sizes.is_null(row)
+                {
+                    continue;
+                }
+                acc.sampled_blob_count = acc.sampled_blob_count.saturating_add(1);
+                if desc.kinds.value(row) != inline_kind
+                    && desc.sizes.value(row) <= inline_threshold_bytes
+                {
+                    acc.undersized_out_of_line_count =
+                        acc.undersized_out_of_line_count.saturating_add(1);
+                }
+            }
         }
     }
 
     Ok(counts)
-}
-
-fn resolve_descriptor_struct<'a>(
-    batch: &'a RecordBatch,
-    segments: &[String],
-) -> Result<&'a StructArray> {
-    let Some((first, rest)) = segments.split_first() else {
-        return Err(DoctorError::Storage(
-            "empty Blob V2 column path".to_string(),
-        ));
-    };
-    let mut current = batch
-        .column_by_name(first)
-        .ok_or_else(|| DoctorError::Storage(format!("missing projected column `{first}`")))?
-        .as_any()
-        .downcast_ref::<StructArray>()
-        .ok_or_else(|| {
-            DoctorError::Storage(format!("expected struct array for column `{first}`"))
-        })?;
-
-    for seg in rest {
-        current = current
-            .column_by_name(seg)
-            .ok_or_else(|| {
-                DoctorError::Storage(format!(
-                    "missing nested field `{seg}` in `{}`",
-                    segments.join(".")
-                ))
-            })?
-            .as_any()
-            .downcast_ref::<StructArray>()
-            .ok_or_else(|| {
-                DoctorError::Storage(format!(
-                    "expected struct array for nested field `{}`",
-                    segments.join(".")
-                ))
-            })?;
-    }
-
-    Ok(current)
-}
-
-fn accumulate_descriptor_counts(
-    desc: &StructArray,
-    inline_threshold_bytes: u64,
-    acc: &mut ColumnCounts,
-) -> Result<()> {
-    let kinds = desc
-        .column_by_name("kind")
-        .and_then(|c| c.as_any().downcast_ref::<UInt8Array>())
-        .ok_or_else(|| {
-            DoctorError::Storage("Blob V2 descriptor is missing UInt8 `kind` column".to_string())
-        })?;
-    let sizes = desc
-        .column_by_name("size")
-        .and_then(|c| c.as_any().downcast_ref::<UInt64Array>())
-        .ok_or_else(|| {
-            DoctorError::Storage("Blob V2 descriptor is missing UInt64 `size` column".to_string())
-        })?;
-
-    let inline_kind = BlobKind::Inline as u8;
-    for row in 0..desc.len() {
-        if desc.is_null(row) || kinds.is_null(row) || sizes.is_null(row) {
-            continue;
-        }
-        acc.sampled_blob_count = acc.sampled_blob_count.saturating_add(1);
-        if kinds.value(row) != inline_kind && sizes.value(row) <= inline_threshold_bytes {
-            acc.undersized_out_of_line_count = acc.undersized_out_of_line_count.saturating_add(1);
-        }
-    }
-
-    Ok(())
 }

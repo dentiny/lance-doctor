@@ -5,6 +5,7 @@
 //! via local paths, native object stores, or an OpenDAL `Operator` — is left to
 //! the caller.
 
+pub(crate) mod blob;
 pub mod doctors;
 pub mod error;
 pub mod model;
