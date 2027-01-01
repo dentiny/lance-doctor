@@ -1,8 +1,8 @@
 //! Human-readable terminal printer for [`lance_doctor::DoctorReport`].
 
 use lance_doctor::{
-    BasePathReport, BlobInlineReport, CompressionReport, DoctorReport, FileSizeReport,
-    StorageVersionReport,
+    BasePathReport, BlobInlineReport, CompressionReport, DeletionReport, DoctorReport,
+    FileSizeReport, StorageVersionReport,
 };
 
 /// Print a concise human-readable summary of `report` to stdout.
@@ -26,6 +26,9 @@ pub fn print_human(report: &DoctorReport) {
     }
     if let Some(fs) = &report.file_size {
         print_file_size(fs);
+    }
+    if let Some(del) = &report.deletion {
+        print_deletion(del);
     }
     if let Some(bp) = &report.base_path {
         print_base_path(bp);
@@ -65,6 +68,21 @@ fn print_file_size(fs: &FileSizeReport) {
         fs.total_file_count,
         format_bytes(fs.tiny_file_threshold_bytes),
     );
+}
+
+fn print_deletion(del: &DeletionReport) {
+    println!(
+        "[deletion]        checked_files={} | exceeded_files={} (>= {}%)",
+        del.total_file_count,
+        del.exceeded_files.len(),
+        del.max_deleted_percent,
+    );
+    for file in &del.exceeded_files {
+        println!(
+            "                  error: fragment={} base_id={:?} path={} ({})",
+            file.fragment_id, file.base_id, file.path, file.error,
+        );
+    }
 }
 
 fn print_base_path(bp: &BasePathReport) {

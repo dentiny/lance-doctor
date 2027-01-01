@@ -5,11 +5,12 @@ use clap::{Args as ClapArgs, Parser, ValueEnum};
 use lance_compression_estimation::DEFAULT_SAMPLE_ROWS;
 use lance_doctor::doctors::blob_inline::DEFAULT_SAMPLE_ROWS_PER_FRAGMENT;
 use lance_doctor::doctors::compression::DEFAULT_MIN_SAVINGS_PERCENT;
+use lance_doctor::doctors::deletion::DEFAULT_MAX_DELETED_PERCENT;
 use lance_doctor::doctors::file_size::DEFAULT_HEAD_CONCURRENCY;
 use lance_doctor::doctors::storage_version::DEFAULT_MIN_STORAGE_VERSION;
 use lance_doctor::{
-    BasePathDoctor, BlobInlineDoctor, CompressionDoctor, FileSizeDoctor, LanceDoctor,
-    StorageVersion, StorageVersionDoctor,
+    BasePathDoctor, BlobInlineDoctor, CompressionDoctor, DeletionDoctor, FileSizeDoctor,
+    LanceDoctor, StorageVersion, StorageVersionDoctor,
 };
 
 const KIB: u64 = 1024;
@@ -59,6 +60,9 @@ pub struct CliArgs {
 
     #[command(flatten)]
     pub blob_inline: BlobInlineArgs,
+
+    #[command(flatten)]
+    pub deletion: DeletionArgs,
 }
 
 #[derive(Debug, ClapArgs)]
@@ -148,6 +152,23 @@ impl BlobInlineArgs {
     }
 }
 
+#[derive(Debug, ClapArgs)]
+#[command(next_help_heading = "Deletion Doctor")]
+pub struct DeletionArgs {
+    /// Maximum deleted-row percentage (`0..=100`) before reporting a data file error.
+    #[arg(long, default_value_t = DEFAULT_MAX_DELETED_PERCENT, value_parser = clap::value_parser!(u8).range(0..=100))]
+    pub max_deleted_percent: u8,
+}
+
+impl DeletionArgs {
+    const fn build(&self, concurrency: usize) -> DeletionDoctor {
+        DeletionDoctor {
+            max_deleted_percent: self.max_deleted_percent,
+            concurrency,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum DoctorKind {
     FileSize,
@@ -155,6 +176,7 @@ pub enum DoctorKind {
     BasePath,
     StorageVersion,
     BlobInline,
+    Deletion,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -178,7 +200,8 @@ impl CliArgs {
             .with_compression(self.compression.build())
             .with_base_path(BasePathDoctor::new(self.concurrency))
             .with_storage_version(self.storage_version.build())
-            .with_blob_inline(self.blob_inline.build(self.concurrency)?);
+            .with_blob_inline(self.blob_inline.build(self.concurrency)?)
+            .with_deletion(self.deletion.build(self.concurrency));
 
         if !self.is_enabled(DoctorKind::FileSize) {
             doctor = doctor.without_file_size();
@@ -194,6 +217,9 @@ impl CliArgs {
         }
         if !self.is_enabled(DoctorKind::BlobInline) {
             doctor = doctor.without_blob_inline();
+        }
+        if !self.is_enabled(DoctorKind::Deletion) {
+            doctor = doctor.without_deletion();
         }
 
         Ok(doctor)

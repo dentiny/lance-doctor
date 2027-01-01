@@ -36,6 +36,7 @@ async fn default_lance_doctor_runs_all_built_in_doctors() {
     assert!(report.base_path.is_some());
     assert!(report.storage_version.is_some());
     assert!(report.blob_inline.is_some());
+    assert!(report.deletion.is_some());
 }
 
 #[tokio::test]
@@ -51,6 +52,7 @@ async fn enables_and_disables_individual_doctors() {
         .without_compression()
         .without_base_path()
         .without_blob_inline()
+        .without_deletion()
         .check(&latest_ds)
         .await
         .unwrap();
@@ -62,12 +64,14 @@ async fn enables_and_disables_individual_doctors() {
     assert!(subset_report.compression.is_none());
     assert!(subset_report.base_path.is_none());
     assert!(subset_report.blob_inline.is_none());
+    assert!(subset_report.deletion.is_none());
 
     // Disabled sections are omitted from JSON output.
     let json = serde_json::to_value(&subset_report).unwrap();
     assert!(json.get("compression").is_none());
     assert!(json.get("base_path").is_none());
     assert!(json.get("blob_inline").is_none());
+    assert!(json.get("deletion").is_none());
 
     // Opt-out via LanceDoctor::default().without_*() on a checked-out historical version.
     let v1_ds = latest_ds.checkout_version(1).await.unwrap();
@@ -83,6 +87,7 @@ async fn enables_and_disables_individual_doctors() {
     assert!(v1_report.file_size.is_some());
     assert!(v1_report.base_path.is_some());
     assert!(v1_report.storage_version.is_some());
+    assert!(v1_report.deletion.is_some());
     assert!(v1_report.compression.is_none());
     assert!(v1_report.blob_inline.is_none());
 }

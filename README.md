@@ -10,6 +10,7 @@ Read-only pre-flight health diagnostics for [Lance](https://lancedb.github.io/la
 |---|---|---|
 | `StorageVersionDoctor` | `min_version = 2.2` | Manifest format version and every active Lance data file version (0 extra object-store I/O). |
 | `FileSizeDoctor` | `tiny_file_threshold = 512 MiB` | Active data file count and count of tiny files below threshold (uses cached manifest sizes with concurrent `HEAD` fallback). |
+| `DeletionDoctor` | `max_deleted_percent = 30%` | Reports an error for every active data file whose owning fragment has `>= 30%` soft-deleted rows (uses cached manifest counts with concurrent fallback). |
 | `BasePathDoctor` | `head_concurrency = 256` | Missing `base_id` references, unused zombie `base_paths`, and full concurrent `HEAD` reachability across every active data file. |
 | `BlobInlineDoctor` | `inline_threshold = 64 KiB`, `256` rows/fragment | Samples Blob V2 descriptor structs (`kind`, `size`) per fragment concurrently without fetching blob payloads; counts small blobs (`<= 64 KiB`, Lance 2.3 default) stored out-of-line. |
 | `CompressionDoctor` | `min_savings_percent = 10%` | Powered by [`lance-compression-estimation`](https://github.com/dentiny/lance-compression-inspector); reports columns where better encoding/compression saves at least the configured percentage of file storage. |
@@ -144,6 +145,7 @@ lance-doctor <DATASET> --disable compression
 # Customize thresholds
 lance-doctor <DATASET> \
   --tiny-file-threshold-mib 256 \
+  --max-deleted-percent 30 \
   --min-version 2.2 \
   --blob-inline-threshold-kib 64 \
   --blob-sample-rows 256 \
@@ -170,7 +172,7 @@ let report = LanceDoctor::default()
 println!("{}", serde_json::to_string_pretty(&report)?);
 ```
 
-Each doctor (`FileSizeDoctor`, `CompressionDoctor`, `BasePathDoctor`, `StorageVersionDoctor`, `BlobInlineDoctor`) can also be instantiated and called independently.
+Each doctor (`FileSizeDoctor`, `DeletionDoctor`, `CompressionDoctor`, `BasePathDoctor`, `StorageVersionDoctor`, `BlobInlineDoctor`) can also be instantiated and called independently.
 
 ## License
 

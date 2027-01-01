@@ -9,6 +9,7 @@ use lance_table::format::{DataFile, Manifest};
 use crate::doctors::base_path::BasePathDoctor;
 use crate::doctors::blob_inline::BlobInlineDoctor;
 use crate::doctors::compression::CompressionDoctor;
+use crate::doctors::deletion::DeletionDoctor;
 use crate::doctors::file_size::FileSizeDoctor;
 use crate::doctors::storage_version::StorageVersionDoctor;
 use crate::error::{DoctorError, Result};
@@ -31,6 +32,8 @@ pub struct LanceDoctor {
     pub storage_version: Option<StorageVersionDoctor>,
     /// Blob V2 inline threshold doctor sampling descriptors per fragment.
     pub blob_inline: Option<BlobInlineDoctor>,
+    /// Deleted-row ratio doctor flagging data files with excessive soft deletions.
+    pub deletion: Option<DeletionDoctor>,
 }
 
 impl Default for LanceDoctor {
@@ -42,6 +45,7 @@ impl Default for LanceDoctor {
             base_path: Some(BasePathDoctor::default()),
             storage_version: Some(StorageVersionDoctor::default()),
             blob_inline: Some(BlobInlineDoctor::default()),
+            deletion: Some(DeletionDoctor::default()),
         }
     }
 }
@@ -117,6 +121,20 @@ impl LanceDoctor {
         self
     }
 
+    /// Enable and configure [`DeletionDoctor`].
+    #[must_use]
+    pub const fn with_deletion(mut self, doctor: DeletionDoctor) -> Self {
+        self.deletion = Some(doctor);
+        self
+    }
+
+    /// Disable [`DeletionDoctor`].
+    #[must_use]
+    pub const fn without_deletion(mut self) -> Self {
+        self.deletion = None;
+        self
+    }
+
     /// Run all enabled doctors against `dataset` concurrently and return a unified [`DoctorReport`].
     pub async fn check(&self, dataset: &Dataset) -> Result<DoctorReport> {
         let started = Instant::now();
@@ -152,12 +170,19 @@ impl LanceDoctor {
                 None => Ok(None),
             }
         };
+        let deletion_fut = async {
+            match &self.deletion {
+                Some(doctor) => doctor.check(dataset).await.map(Some),
+                None => Ok(None),
+            }
+        };
 
-        let (file_size, compression, base_path, blob_inline) = futures::try_join!(
+        let (file_size, compression, base_path, blob_inline, deletion) = futures::try_join!(
             file_size_fut,
             compression_fut,
             base_path_fut,
-            blob_inline_fut
+            blob_inline_fut,
+            deletion_fut
         )?;
 
         Ok(DoctorReport {
@@ -173,6 +198,7 @@ impl LanceDoctor {
             base_path,
             storage_version,
             blob_inline,
+            deletion,
             elapsed_ms: elapsed_ms(started.elapsed()),
         })
     }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::doctors::base_path::BasePathReport;
 use crate::doctors::blob_inline::BlobInlineReport;
 use crate::doctors::compression::CompressionReport;
+use crate::doctors::deletion::DeletionReport;
 use crate::doctors::file_size::FileSizeReport;
 use crate::doctors::storage_version::StorageVersionReport;
 
@@ -49,6 +50,9 @@ pub struct DoctorReport {
     /// Blob V2 inline diagnostics, when [`crate::BlobInlineDoctor`] was enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blob_inline: Option<BlobInlineReport>,
+    /// Deleted-row ratio diagnostics, when [`crate::DeletionDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deletion: Option<DeletionReport>,
     /// End-to-end execution duration in milliseconds.
     pub elapsed_ms: u64,
 }
@@ -75,6 +79,7 @@ mod tests {
             base_path: None,
             storage_version: None,
             blob_inline: None,
+            deletion: None,
             elapsed_ms: 5,
         };
 
