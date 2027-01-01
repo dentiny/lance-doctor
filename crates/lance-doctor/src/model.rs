@@ -2,6 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::doctors::base_path::BasePathReport;
+use crate::doctors::blob_inline::BlobInlineReport;
+use crate::doctors::compression::CompressionReport;
+use crate::doctors::file_size::FileSizeReport;
+use crate::doctors::storage_version::StorageVersionReport;
+
 /// High-level metadata about the inspected dataset snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SnapshotSummary {
@@ -17,10 +23,10 @@ pub struct SnapshotSummary {
     pub total_data_bytes: u64,
 }
 
-/// Complete diagnostic report produced by [`crate::run_doctor`].
+/// Complete diagnostic report produced by [`crate::LanceDoctor::check`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoctorReport {
-    /// Normalized dataset URI that was inspected.
+    /// Dataset URI reported by the opened [`lance::Dataset`].
     pub dataset_uri: String,
     /// Inspected branch name (`"main"` for default branch).
     pub branch: String,
@@ -28,6 +34,21 @@ pub struct DoctorReport {
     pub version: u64,
     /// Snapshot summary statistics.
     pub snapshot: SnapshotSummary,
+    /// File size diagnostics, when [`crate::FileSizeDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_size: Option<FileSizeReport>,
+    /// Compression diagnostics, when [`crate::CompressionDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compression: Option<CompressionReport>,
+    /// Base path reachability diagnostics, when [`crate::BasePathDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_path: Option<BasePathReport>,
+    /// Storage version diagnostics, when [`crate::StorageVersionDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_version: Option<StorageVersionReport>,
+    /// Blob V2 inline diagnostics, when [`crate::BlobInlineDoctor`] was enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blob_inline: Option<BlobInlineReport>,
     /// End-to-end execution duration in milliseconds.
     pub elapsed_ms: u64,
 }
@@ -49,6 +70,11 @@ mod tests {
                 base_paths: 0,
                 total_data_bytes: 1024,
             },
+            file_size: None,
+            compression: None,
+            base_path: None,
+            storage_version: None,
+            blob_inline: None,
             elapsed_ms: 5,
         };
 
