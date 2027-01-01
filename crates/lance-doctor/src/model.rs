@@ -2,8 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::checks::fragment_sizes::FragmentSizesReport;
-
 /// High-level metadata about the inspected dataset snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SnapshotSummary {
@@ -15,14 +13,14 @@ pub struct SnapshotSummary {
     pub data_files: usize,
     /// Number of registered external base paths in the manifest.
     pub base_paths: usize,
-    /// Total known size in bytes across all active Lance data files.
+    /// Total known size in bytes across all active Lance data files from manifest metadata.
     pub total_data_bytes: u64,
 }
 
 /// Complete diagnostic report produced by [`crate::run_doctor`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoctorReport {
-    /// Dataset URI reported by the opened [`lance::Dataset`].
+    /// Normalized dataset URI that was inspected.
     pub dataset_uri: String,
     /// Inspected branch name (`"main"` for default branch).
     pub branch: String,
@@ -30,8 +28,6 @@ pub struct DoctorReport {
     pub version: u64,
     /// Snapshot summary statistics.
     pub snapshot: SnapshotSummary,
-    /// Fragment and data file size threshold diagnostics.
-    pub fragment_sizes: FragmentSizesReport,
     /// End-to-end execution duration in milliseconds.
     pub elapsed_ms: u64,
 }
@@ -52,20 +48,6 @@ mod tests {
                 data_files: 1,
                 base_paths: 0,
                 total_data_bytes: 1024,
-            },
-            fragment_sizes: FragmentSizesReport {
-                fragment_count: 1,
-                data_file_count: 1,
-                total_data_bytes: 1024,
-                empty_fragment_count: 0,
-                target_file_size_bytes: 512 * 1024 * 1024,
-                small_file_warn_bytes: 64 * 1024 * 1024,
-                below_target_count: 1,
-                below_target_ratio: 1.0,
-                tiny_file_count: 1,
-                tiny_file_ratio: 1.0,
-                head_fallback_count: 0,
-                elapsed_ms: 1,
             },
             elapsed_ms: 5,
         };
