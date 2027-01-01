@@ -54,12 +54,12 @@ async fn opens_local_dataset_and_summarizes_snapshot() {
     assert_eq!(report.snapshot.base_paths, 0);
     assert!(report.snapshot.total_data_bytes > 0);
 
-    // `file://` URI resolves to the same local dataset.
+    // `file://` URI resolves to the same local dataset via Lance directly.
     let file_uri = format!("file://{uri_str}");
     let file_report = run_doctor(&file_uri, &DoctorConfig::default())
         .await
         .unwrap();
-    assert_eq!(file_report.dataset_uri, uri_str);
+    assert_eq!(file_report.dataset_uri, file_uri);
     assert_eq!(file_report.snapshot.rows, 12);
 }
 

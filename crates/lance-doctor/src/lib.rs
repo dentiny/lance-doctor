@@ -5,17 +5,16 @@
 
 pub mod error;
 pub mod model;
-pub mod uri;
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use lance::Dataset;
+use lance::dataset::builder::DatasetBuilder;
 use lance_table::format::{DataFile, Manifest};
 
 pub use crate::error::{DoctorError, Result};
 pub use crate::model::{DoctorReport, SnapshotSummary};
-pub use crate::uri::{NormalizedUri, normalize_dataset_uri, open_dataset_readonly};
 
 /// Configuration for opening a dataset snapshot and executing `lance-doctor` diagnostics.
 #[derive(Debug, Clone, Default)]
@@ -36,17 +35,17 @@ pub fn elapsed_ms(duration: Duration) -> u64 {
 
 /// Open a Lance dataset by URI (strictly read-only) and build a [`DoctorReport`].
 pub async fn run_doctor(dataset_uri: &str, config: &DoctorConfig) -> Result<DoctorReport> {
-    let started = Instant::now();
-    let normalized = normalize_dataset_uri(dataset_uri)?;
-    let dataset = open_dataset_readonly(
-        &normalized,
-        config.branch.as_deref(),
-        config.version,
-        &config.storage_options,
-    )
-    .await?;
+    let uri = dataset_uri.trim();
+    if uri.is_empty() {
+        return Err(DoctorError::InvalidArgument(
+            "dataset URI must not be empty".to_string(),
+        ));
+    }
 
-    let mut report = run_doctor_on_dataset(&dataset, &normalized.normalized, config);
+    let started = Instant::now();
+    let dataset = open_dataset_readonly(uri, config).await?;
+
+    let mut report = run_doctor_on_dataset(&dataset, uri, config);
     report.elapsed_ms = elapsed_ms(started.elapsed());
     Ok(report)
 }
@@ -71,6 +70,33 @@ pub fn run_doctor_on_dataset(
         snapshot: summarize_snapshot(manifest),
         elapsed_ms: elapsed_ms(started.elapsed()),
     }
+}
+
+async fn open_dataset_readonly(uri: &str, config: &DoctorConfig) -> Result<Dataset> {
+    let mut builder = DatasetBuilder::from_uri(uri);
+
+    let effective_branch = config
+        .branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|b| !b.is_empty() && *b != "main");
+    if let Some(branch_name) = effective_branch {
+        builder = builder.with_branch(branch_name, config.version);
+    } else if let Some(ver) = config.version {
+        builder = builder.with_version(ver);
+    }
+
+    if !config.storage_options.is_empty() {
+        builder = builder.with_storage_options(config.storage_options.clone());
+    }
+
+    builder
+        .load()
+        .await
+        .map_err(|source| DoctorError::OpenDataset {
+            uri: uri.to_string(),
+            source,
+        })
 }
 
 /// Deduplication key identifying a referenced Lance data file within a dataset snapshot.
