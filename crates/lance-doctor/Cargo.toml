@@ -9,18 +9,3 @@ repository.workspace = true
 
 [lints]
 workspace = true
-
-[dependencies]
-lance.workspace = true
-lance-file.workspace = true
-lance-table.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
-url.workspace = true
-
-[dev-dependencies]
-arrow-array.workspace = true
-arrow-schema.workspace = true
-tempfile.workspace = true
-tokio.workspace = true
