@@ -18,6 +18,7 @@ pub use crate::doctors::blob_inline::{BlobInlineColumnReport, BlobInlineDoctor, 
 pub use crate::doctors::compression::{
     ColumnCompressionOpportunity, CompressionDoctor, CompressionReport,
 };
+pub use crate::doctors::deletion::{DeletionDoctor, DeletionReport, HighDeletionDataFile};
 pub use crate::doctors::file_size::{FileSizeDoctor, FileSizeReport};
 pub use crate::doctors::storage_version::{
     StorageVersion, StorageVersionDoctor, StorageVersionReport,
