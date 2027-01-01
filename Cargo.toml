@@ -37,7 +37,7 @@ clap = { version = "4.5", default-features = false, features = [
 ] }
 futures = { version = "0.3", default-features = false, features = ["std"] }
 lance = { version = "15.0.0", default-features = false, features = ["aws"] }
-lance-compression-estimation = { git = "https://github.com/dentiny/lance-compression-inspector.git", rev = "007579281c2dcfedba65ed1945b78a8b01ae076f" }
+lance-compression-estimation = "0.1.0"
 lance-core = { version = "15.0.0", default-features = false }
 lance-file = { version = "15.0.0", default-features = false }
 lance-io = { version = "15.0.0", default-features = false, features = ["aws"] }
