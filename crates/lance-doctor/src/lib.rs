@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use lance::Dataset;
 use lance_table::format::{DataFile, Manifest};
 
+pub use crate::doctors::base_path::{BasePathDoctor, BasePathReport, UnreachableDataFile};
 pub use crate::doctors::compression::{
     ColumnCompressionOpportunity, CompressionDoctor, CompressionReport,
 };
