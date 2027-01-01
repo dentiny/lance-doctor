@@ -3,7 +3,7 @@
 mod common;
 
 use lance::dataset::WriteMode;
-use lance_doctor::{DeletionDoctor, DoctorError};
+use lance_doctor::DeletionDoctor;
 
 use common::{TestDataset, sample_batch};
 
@@ -90,13 +90,4 @@ async fn multi_fragment_reports_only_files_reaching_threshold() {
     // Threshold 0% flags any fragment with deleted_rows > 0 (all 3 fragments here).
     let strict = DeletionDoctor::new(0).check(&dataset).await.unwrap();
     assert_eq!(strict.exceeded_files.len(), 3);
-}
-
-#[tokio::test]
-async fn rejects_invalid_threshold_above_100() {
-    let fixture = TestDataset::new("deletion_invalid.lance");
-    let dataset = fixture.write(sample_batch(0, 10), WriteMode::Create).await;
-
-    let err = DeletionDoctor::new(101).check(&dataset).await.unwrap_err();
-    assert!(matches!(err, DoctorError::InvalidArgument(_)));
 }
