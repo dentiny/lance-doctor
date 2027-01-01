@@ -5,6 +5,7 @@
 //! via local paths, native object stores, or an OpenDAL `Operator` — is left to
 //! the caller.
 
+pub(crate) mod blob;
 pub mod doctors;
 pub mod error;
 pub mod model;
@@ -16,6 +17,7 @@ use lance::Dataset;
 use lance_table::format::{DataFile, Manifest};
 
 pub use crate::doctors::base_path::{BasePathDoctor, BasePathReport, UnreachableDataFile};
+pub use crate::doctors::blob_inline::{BlobInlineColumnReport, BlobInlineDoctor, BlobInlineReport};
 pub use crate::doctors::compression::{
     ColumnCompressionOpportunity, CompressionDoctor, CompressionReport,
 };
