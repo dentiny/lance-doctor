@@ -14,13 +14,10 @@ use lance::Dataset;
 use lance_table::format::{DataFile, Manifest};
 
 pub use crate::error::{DoctorError, Result};
-pub use crate::model::{
-    CheckResult, CheckStatus, DoctorReport, Finding, REPORT_SCHEMA_VERSION, Severity,
-    SnapshotSummary, StorageVersion,
-};
+pub use crate::model::{DoctorReport, SnapshotSummary};
 pub use crate::uri::{NormalizedUri, normalize_dataset_uri, open_dataset_readonly};
 
-/// Configuration for opening a dataset snapshot and executing `lance-doctor` checks.
+/// Configuration for opening a dataset snapshot and executing `lance-doctor` diagnostics.
 #[derive(Debug, Clone, Default)]
 pub struct DoctorConfig {
     /// Target branch name (`None` or `"main"` inspects the default branch).
@@ -37,7 +34,7 @@ pub fn elapsed_ms(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Open a Lance dataset by URI (strictly read-only) and run all configured diagnostic checks.
+/// Open a Lance dataset by URI (strictly read-only) and build a [`DoctorReport`].
 pub async fn run_doctor(dataset_uri: &str, config: &DoctorConfig) -> Result<DoctorReport> {
     let started = Instant::now();
     let normalized = normalize_dataset_uri(dataset_uri)?;
@@ -54,7 +51,7 @@ pub async fn run_doctor(dataset_uri: &str, config: &DoctorConfig) -> Result<Doct
     Ok(report)
 }
 
-/// Run all configured diagnostic checks against an already-opened [`Dataset`].
+/// Build a [`DoctorReport`] against an already-opened [`Dataset`].
 #[must_use]
 pub fn run_doctor_on_dataset(
     dataset: &Dataset,
@@ -64,13 +61,7 @@ pub fn run_doctor_on_dataset(
     let started = Instant::now();
     let manifest = dataset.manifest();
 
-    let checks: Vec<CheckResult> = Vec::new();
-    let overall_status = checks
-        .iter()
-        .fold(CheckStatus::Pass, |acc, check| acc.combine(check.status));
-
     DoctorReport {
-        schema_version: REPORT_SCHEMA_VERSION.to_string(),
         dataset_uri: display_uri.to_string(),
         branch: manifest
             .branch
@@ -78,8 +69,6 @@ pub fn run_doctor_on_dataset(
             .unwrap_or_else(|| "main".to_string()),
         version: manifest.version,
         snapshot: summarize_snapshot(manifest),
-        overall_status,
-        checks,
         elapsed_ms: elapsed_ms(started.elapsed()),
     }
 }

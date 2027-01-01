@@ -8,7 +8,7 @@ use lance::Dataset;
 use lance::dataset::{WriteMode, WriteParams};
 use tempfile::TempDir;
 
-use lance_doctor::{CheckStatus, DoctorConfig, DoctorError, REPORT_SCHEMA_VERSION, run_doctor};
+use lance_doctor::{DoctorConfig, DoctorError, run_doctor};
 
 fn sample_batch(start_id: i32, count: i32) -> RecordBatch {
     let schema = Arc::new(Schema::new(vec![
@@ -45,11 +45,9 @@ async fn opens_local_dataset_and_summarizes_snapshot() {
     write_batch(uri_str, sample_batch(0, 12), WriteMode::Create).await;
 
     let report = run_doctor(uri_str, &DoctorConfig::default()).await.unwrap();
-    assert_eq!(report.schema_version, REPORT_SCHEMA_VERSION);
     assert_eq!(report.dataset_uri, uri_str);
     assert_eq!(report.branch, "main");
     assert_eq!(report.version, 1);
-    assert_eq!(report.overall_status, CheckStatus::Pass);
     assert_eq!(report.snapshot.rows, 12);
     assert_eq!(report.snapshot.fragments, 1);
     assert_eq!(report.snapshot.data_files, 1);
