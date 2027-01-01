@@ -44,10 +44,13 @@ async fn enables_and_disables_individual_doctors() {
     fixture.write(sample_batch(0, 5), WriteMode::Create).await;
     let latest_ds = fixture.write(sample_batch(5, 7), WriteMode::Append).await;
 
-    // Opt-in via LanceDoctor::empty()
-    let subset_report = LanceDoctor::empty()
+    // Disable selected doctors and customize FileSizeDoctor threshold.
+    let subset_report = LanceDoctor::default()
         .with_file_size(FileSizeDoctor::new(1))
         .with_storage_version(StorageVersionDoctor::default())
+        .without_compression()
+        .without_base_path()
+        .without_blob_inline()
         .check(&latest_ds)
         .await
         .unwrap();
