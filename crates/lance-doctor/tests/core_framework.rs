@@ -44,7 +44,9 @@ async fn summarizes_opened_dataset_snapshot() {
 
     let dataset = write_batch(uri_str, sample_batch(0, 12), WriteMode::Create).await;
 
-    let report = run_doctor(&dataset, &DoctorConfig::default());
+    let report = run_doctor(&dataset, &DoctorConfig::default())
+        .await
+        .unwrap();
     assert_eq!(report.dataset_uri, dataset.uri());
     assert_eq!(report.branch, "main");
     assert_eq!(report.version, 1);
@@ -64,14 +66,16 @@ async fn summarizes_checked_out_historical_version() {
     write_batch(uri_str, sample_batch(0, 5), WriteMode::Create).await;
     let latest_ds = write_batch(uri_str, sample_batch(5, 7), WriteMode::Append).await;
 
-    let latest = run_doctor(&latest_ds, &DoctorConfig::default());
+    let latest = run_doctor(&latest_ds, &DoctorConfig::default())
+        .await
+        .unwrap();
     assert_eq!(latest.version, 2);
     assert_eq!(latest.snapshot.rows, 12);
     assert_eq!(latest.snapshot.fragments, 2);
     assert_eq!(latest.snapshot.data_files, 2);
 
     let v1_ds = latest_ds.checkout_version(1).await.unwrap();
-    let v1 = run_doctor(&v1_ds, &DoctorConfig::default());
+    let v1 = run_doctor(&v1_ds, &DoctorConfig::default()).await.unwrap();
     assert_eq!(v1.version, 1);
     assert_eq!(v1.snapshot.rows, 5);
     assert_eq!(v1.snapshot.fragments, 1);
