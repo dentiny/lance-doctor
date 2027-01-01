@@ -1,4 +1,4 @@
-//! Offline integration tests for the core `lance-doctor` framework and read-only opener.
+//! Offline integration tests for the core `lance-doctor` report builder.
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use lance::Dataset;
 use lance::dataset::{WriteMode, WriteParams};
 use tempfile::TempDir;
 
-use lance_doctor::{DoctorConfig, DoctorError, run_doctor};
+use lance_doctor::{DoctorConfig, run_doctor};
 
 fn sample_batch(start_id: i32, count: i32) -> RecordBatch {
     let schema = Arc::new(Schema::new(vec![
@@ -37,15 +37,15 @@ async fn write_batch(uri: &str, batch: RecordBatch, mode: WriteMode) -> Dataset 
 }
 
 #[tokio::test]
-async fn opens_local_dataset_and_summarizes_snapshot() {
+async fn summarizes_opened_dataset_snapshot() {
     let dir = TempDir::new().unwrap();
     let uri = dir.path().join("sample.lance");
     let uri_str = uri.to_str().unwrap();
 
-    write_batch(uri_str, sample_batch(0, 12), WriteMode::Create).await;
+    let dataset = write_batch(uri_str, sample_batch(0, 12), WriteMode::Create).await;
 
-    let report = run_doctor(uri_str, &DoctorConfig::default()).await.unwrap();
-    assert_eq!(report.dataset_uri, uri_str);
+    let report = run_doctor(&dataset, &DoctorConfig::default());
+    assert_eq!(report.dataset_uri, dataset.uri());
     assert_eq!(report.branch, "main");
     assert_eq!(report.version, 1);
     assert_eq!(report.snapshot.rows, 12);
@@ -53,51 +53,27 @@ async fn opens_local_dataset_and_summarizes_snapshot() {
     assert_eq!(report.snapshot.data_files, 1);
     assert_eq!(report.snapshot.base_paths, 0);
     assert!(report.snapshot.total_data_bytes > 0);
-
-    // `file://` URI resolves to the same local dataset via Lance directly.
-    let file_uri = format!("file://{uri_str}");
-    let file_report = run_doctor(&file_uri, &DoctorConfig::default())
-        .await
-        .unwrap();
-    assert_eq!(file_report.dataset_uri, file_uri);
-    assert_eq!(file_report.snapshot.rows, 12);
 }
 
 #[tokio::test]
-async fn checks_out_requested_historical_version() {
+async fn summarizes_checked_out_historical_version() {
     let dir = TempDir::new().unwrap();
     let uri = dir.path().join("versioned.lance");
     let uri_str = uri.to_str().unwrap();
 
     write_batch(uri_str, sample_batch(0, 5), WriteMode::Create).await;
-    write_batch(uri_str, sample_batch(5, 7), WriteMode::Append).await;
+    let latest_ds = write_batch(uri_str, sample_batch(5, 7), WriteMode::Append).await;
 
-    let latest = run_doctor(uri_str, &DoctorConfig::default()).await.unwrap();
+    let latest = run_doctor(&latest_ds, &DoctorConfig::default());
     assert_eq!(latest.version, 2);
     assert_eq!(latest.snapshot.rows, 12);
     assert_eq!(latest.snapshot.fragments, 2);
+    assert_eq!(latest.snapshot.data_files, 2);
 
-    let v1_cfg = DoctorConfig {
-        version: Some(1),
-        ..Default::default()
-    };
-    let v1 = run_doctor(uri_str, &v1_cfg).await.unwrap();
+    let v1_ds = latest_ds.checkout_version(1).await.unwrap();
+    let v1 = run_doctor(&v1_ds, &DoctorConfig::default());
     assert_eq!(v1.version, 1);
     assert_eq!(v1.snapshot.rows, 5);
     assert_eq!(v1.snapshot.fragments, 1);
-}
-
-#[tokio::test]
-async fn reports_typed_errors_for_invalid_or_missing_uri() {
-    let err = run_doctor("   ", &DoctorConfig::default())
-        .await
-        .unwrap_err();
-    assert!(matches!(err, DoctorError::InvalidArgument(_)));
-
-    let dir = TempDir::new().unwrap();
-    let missing = dir.path().join("does_not_exist.lance");
-    let err = run_doctor(missing.to_str().unwrap(), &DoctorConfig::default())
-        .await
-        .unwrap_err();
-    assert!(matches!(err, DoctorError::OpenDataset { .. }));
+    assert_eq!(v1.snapshot.data_files, 1);
 }
