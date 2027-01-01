@@ -19,6 +19,6 @@ anyhow.workspace = true
 clap.workspace = true
 lance.workspace = true
 lance-compression-estimation.workspace = true
-lance-doctor = { version = "0.1.0", path = "../lance-doctor" }
+lance-doctor = { version = "0.2.0", path = "../lance-doctor" }
 serde_json.workspace = true
 tokio.workspace = true
