@@ -14,7 +14,7 @@ use crate::error::{DoctorError, Result};
 pub const DEFAULT_TINY_FILE_THRESHOLD_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Default concurrency limit for `HEAD` fallback requests when cached file sizes are absent.
-pub const DEFAULT_HEAD_CONCURRENCY: usize = 32;
+pub const DEFAULT_HEAD_CONCURRENCY: usize = 256;
 
 /// Doctor that inspects Lance data file sizes against a configurable threshold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
