@@ -27,7 +27,6 @@ missing_panics_doc = "allow"
 anyhow = "1"
 arrow-array = "59.2.0"
 arrow-schema = "59.2.0"
-async-trait = "0.1"
 clap = { version = "4.5", default-features = false, features = [
     "std",
     "derive",
@@ -43,12 +42,6 @@ lance-core = { version = "15.0.0", default-features = false }
 lance-file = { version = "15.0.0", default-features = false }
 lance-io = { version = "15.0.0", default-features = false, features = ["aws"] }
 lance-table = { version = "15.0.0", default-features = false }
-object_store_opendal = "0.60.5"
-opendal = { version = "0.59.5", default-features = false, features = [
-    "services-s3",
-    "http-transport-reqwest",
-    "executors-tokio",
-] }
 serde = { version = "1.0", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0", default-features = false, features = ["std"] }
 tempfile = "3.27"

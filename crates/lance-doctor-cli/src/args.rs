@@ -22,7 +22,7 @@ const MIB: u64 = 1024 * 1024;
     about = "Read-only pre-flight health diagnostics for Lance datasets"
 )]
 pub struct CliArgs {
-    /// Local dataset directory, `file://` URI, or `s3://bucket/prefix` URI.
+    /// Dataset path or URI supported by Lance (e.g. local path, `file://`, `s3://`).
     pub dataset: String,
 
     /// Target Lance branch name (defaults to `main`).

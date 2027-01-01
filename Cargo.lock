@@ -4422,18 +4422,12 @@ name = "lance-doctor-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "clap",
  "lance 15.0.0",
  "lance-compression-estimation",
- "lance-core 15.0.0",
  "lance-doctor",
- "lance-io 15.0.0",
- "object_store_opendal",
- "opendal",
  "serde_json",
  "tokio",
- "url",
 ]
 
 [[package]]
