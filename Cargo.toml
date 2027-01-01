@@ -1,5 +1,9 @@
 [workspace]
-members = ["crates/lance-doctor"]
+members = [
+    "crates/lance-doctor",
+    "crates/lance-doctor-cli",
+]
+default-members = ["crates/lance-doctor-cli"]
 resolver = "3"
 
 [workspace.package]
@@ -20,8 +24,17 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [workspace.dependencies]
+anyhow = "1"
 arrow-array = "59.2.0"
 arrow-schema = "59.2.0"
+clap = { version = "4.5", default-features = false, features = [
+    "std",
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+    "env",
+] }
 futures = { version = "0.3", default-features = false, features = ["std"] }
 lance = { version = "15.0.0", default-features = false, features = ["aws"] }
 lance-compression-estimation = "0.1.0"

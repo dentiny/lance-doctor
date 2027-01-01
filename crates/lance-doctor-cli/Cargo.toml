@@ -1,0 +1,24 @@
+[package]
+name = "lance-doctor-cli"
+description = "CLI for read-only pre-flight health diagnostics on Lance datasets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lance-doctor"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+lance.workspace = true
+lance-compression-estimation.workspace = true
+lance-doctor = { path = "../lance-doctor" }
+serde_json.workspace = true
+tokio.workspace = true
