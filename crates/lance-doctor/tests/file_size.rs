@@ -1,52 +1,24 @@
 //! Offline integration tests for [`lance_doctor::FileSizeDoctor`].
 
-use std::sync::Arc;
+mod common;
 
-use arrow_array::{Int32Array, RecordBatch, RecordBatchIterator, StringArray};
-use arrow_schema::{DataType, Field, Schema};
-use lance::Dataset;
-use lance::dataset::{WriteMode, WriteParams};
-use tempfile::TempDir;
-
+use lance::dataset::WriteMode;
 use lance_doctor::{DoctorError, FileSizeDoctor, FileSizeReport};
 
-fn sample_batch(start_id: i32, count: i32, payload_len: usize) -> RecordBatch {
-    let schema = Arc::new(Schema::new(vec![
-        Field::new("id", DataType::Int32, false),
-        Field::new("payload", DataType::Utf8, false),
-    ]));
-    let ids = Int32Array::from_iter_values(start_id..(start_id + count));
-    let filler = "x".repeat(payload_len);
-    let payloads = StringArray::from_iter_values(
-        (start_id..(start_id + count)).map(|i| format!("{i}-{filler}")),
-    );
-    RecordBatch::try_new(schema, vec![Arc::new(ids), Arc::new(payloads)]).unwrap()
-}
-
-async fn write_batch(uri: &str, batch: RecordBatch, mode: WriteMode) -> Dataset {
-    let schema = batch.schema();
-    let reader = RecordBatchIterator::new(vec![Ok(batch)].into_iter(), schema);
-    Dataset::write(
-        reader,
-        uri,
-        Some(WriteParams {
-            mode,
-            ..Default::default()
-        }),
-    )
-    .await
-    .unwrap()
-}
+use common::{TestDataset, sample_batch_with_payload};
 
 #[tokio::test]
 async fn counts_total_and_tiny_files_against_threshold() {
-    let dir = TempDir::new().unwrap();
-    let uri = dir.path().join("file_size.lance");
-    let uri_str = uri.to_str().unwrap();
-
-    write_batch(uri_str, sample_batch(0, 5, 16), WriteMode::Create).await;
-    write_batch(uri_str, sample_batch(100, 200, 256), WriteMode::Append).await;
-    let dataset = write_batch(uri_str, sample_batch(1000, 2000, 512), WriteMode::Append).await;
+    let fixture = TestDataset::new("file_size.lance");
+    fixture
+        .write(sample_batch_with_payload(0, 5, 16), WriteMode::Create)
+        .await;
+    fixture
+        .write(sample_batch_with_payload(100, 200, 256), WriteMode::Append)
+        .await;
+    let dataset = fixture
+        .write(sample_batch_with_payload(1000, 2000, 512), WriteMode::Append)
+        .await;
 
     let mut sizes: Vec<u64> = dataset
         .manifest()
@@ -88,11 +60,11 @@ async fn counts_total_and_tiny_files_against_threshold() {
 
 #[tokio::test]
 async fn rejects_zero_head_concurrency() {
-    let dir = TempDir::new().unwrap();
-    let uri = dir.path().join("bad_cfg.lance");
-    let uri_str = uri.to_str().unwrap();
+    let fixture = TestDataset::new("bad_cfg.lance");
+    let dataset = fixture
+        .write(sample_batch_with_payload(0, 4, 8), WriteMode::Create)
+        .await;
 
-    let dataset = write_batch(uri_str, sample_batch(0, 4, 8), WriteMode::Create).await;
     let doctor = FileSizeDoctor {
         head_concurrency: 0,
         ..FileSizeDoctor::default()
