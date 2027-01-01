@@ -18,7 +18,6 @@ const MIB: u64 = 1024 * 1024;
 #[derive(Debug, Parser)]
 #[command(
     name = "lance-doctor",
-    version,
     about = "Read-only pre-flight health diagnostics for Lance datasets"
 )]
 pub struct CliArgs {
