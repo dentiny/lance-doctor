@@ -20,6 +20,9 @@ pub use crate::doctors::compression::{
     ColumnCompressionOpportunity, CompressionDoctor, CompressionReport,
 };
 pub use crate::doctors::file_size::{FileSizeDoctor, FileSizeReport};
+pub use crate::doctors::storage_version::{
+    StorageVersion, StorageVersionDoctor, StorageVersionReport,
+};
 pub use crate::error::{DoctorError, Result};
 pub use crate::model::{DoctorReport, SnapshotSummary};
 
